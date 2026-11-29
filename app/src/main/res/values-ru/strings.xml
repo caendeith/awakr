@@ -24,6 +24,8 @@
     <string name="editor_mission_remove">Убрать миссию</string>
     <string name="editor_snooze">Отложить</string>
     <string name="editor_snooze_length">%1$d мин</string>
+    <string name="editor_snooze_limit">Откладывать до %1$d раз</string>
+    <string name="editor_snooze_limit_none">Без откладываний — выйти можно только через задание</string>
     <string name="action_delete">Удалить</string>
     <string name="action_ok">ОК</string>
     <string name="action_cancel">Отмена</string>
@@ -37,6 +39,12 @@
     <string name="ring_wake_gate_button">Я встаю</string>
     <string name="ring_dismiss">Выключить</string>
     <string name="ring_snooze">Отложить</string>
+    <string name="ring_snoozed_from">Отложено · было %1$s</string>
+    <string name="ring_emergency">Не могу выполнить это задание</string>
+    <string name="ring_emergency_title">Заменить задание?</string>
+    <string name="ring_emergency_text">Будильник продолжит звонить, а вместо этого задания будет два других. Заменить можно один раз за срабатывание.</string>
+    <string name="ring_emergency_confirm">Заменить</string>
+    <string name="ring_emergency_cancel">Оставить это</string>
     <string name="ring_fallback_title">Будильник звенит</string>
     <string name="ring_fallback_text">Нажмите, чтобы открыть</string>
 

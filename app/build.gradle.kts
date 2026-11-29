@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.caendeith.awakr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.6.2"
+        versionCode = 14
+        versionName = "1.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

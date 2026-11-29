@@ -26,6 +26,8 @@
     <string name="editor_mission_remove">Remove mission</string>
     <string name="editor_snooze">Snooze</string>
     <string name="editor_snooze_length">%1$d min</string>
+    <string name="editor_snooze_limit">Snooze up to %1$d times</string>
+    <string name="editor_snooze_limit_none">No snooze — the mission is the only way out</string>
     <string name="action_delete">Delete</string>
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
@@ -39,6 +41,12 @@
     <string name="ring_wake_gate_button">I\'m up</string>
     <string name="ring_dismiss">Dismiss</string>
     <string name="ring_snooze">Snooze</string>
+    <string name="ring_snoozed_from">Snoozed · was %1$s</string>
+    <string name="ring_emergency">Can\'t do this task</string>
+    <string name="ring_emergency_title">Swap this mission?</string>
+    <string name="ring_emergency_text">The alarm keeps ringing and two other tasks are handed to you instead. The swap is offered once per ring.</string>
+    <string name="ring_emergency_confirm">Swap</string>
+    <string name="ring_emergency_cancel">Keep this one</string>
     <string name="ring_fallback_title">Alarm is ringing</string>
     <string name="ring_fallback_text">Tap to open it</string>
 

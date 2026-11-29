@@ -445,6 +445,25 @@ fun AlarmEditorScreen(
                     steps = 4,
                     enabled = current.snoozeEnabled,
                 )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = if (current.maxSnoozes == 0) {
+                        stringResource(R.string.editor_snooze_limit_none)
+                    } else {
+                        stringResource(R.string.editor_snooze_limit, current.maxSnoozes)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // How many snoozes this alarm allows. The count is per occurrence, so it also
+                // caps how long the mission can be postponed.
+                Slider(
+                    value = current.maxSnoozes.toFloat(),
+                    onValueChange = { draft = current.copy(maxSnoozes = it.toInt()) },
+                    valueRange = 0f..10f,
+                    steps = 9,
+                    enabled = current.snoozeEnabled,
+                )
             }
 
             Spacer(Modifier.height(20.dp))

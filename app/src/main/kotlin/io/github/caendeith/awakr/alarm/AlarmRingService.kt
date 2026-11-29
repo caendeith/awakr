@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalTime
 import java.util.Locale
 
 /**
@@ -473,7 +474,10 @@ class AlarmRingService : Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val time = formatTime(alarm.hour, alarm.minute)
+        // The shade shows the time now, not the time the alarm was set for: after a snooze the
+        // scheduled time is already in the past.
+        val now = LocalTime.now()
+        val time = formatTime(now.hour, now.minute)
         return NotificationCompat.Builder(this, AwakrNotifications.CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_alarm_notification)
             .setContentTitle(time)

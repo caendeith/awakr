@@ -1,0 +1,11 @@
+The ring screen tells the truth and a stuck mission has a way out.
+
+* The big clock on the ring screen shows the time now, not the time the alarm was
+  set for; after a snooze the real time is what you see, with a small "Snoozed ·
+  was 06:30" line to keep the schedule in view. The ring notification follows.
+* A new per-alarm setting caps snoozes: 0 to 10 (default 3). At 0 the mission is
+  the only way out.
+* New "Can't do this task" button on the ring screen, for the moment the assigned
+  mission cannot be done where the alarm caught you (a QR code on the fridge while
+  the phone rings on the street). It swaps in two other tasks that are not in the
+  alarm's own chain, once per ring, and the alarm keeps ringing throughout.

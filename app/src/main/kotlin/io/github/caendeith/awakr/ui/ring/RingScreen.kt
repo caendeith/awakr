@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +53,7 @@ import io.github.caendeith.awakr.ui.background.RingBackgroundView
 import io.github.caendeith.awakr.ui.background.rememberRingBackground
 import io.github.caendeith.awakr.ui.format.formatTime
 import io.github.caendeith.awakr.ui.format.parseMissionConfig
+import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 
@@ -66,6 +69,9 @@ import kotlinx.serialization.json.JsonObject
  * @param missions the mission chain that unlocks the dismiss action, played in order; an empty
  *   list means no plugin is available and the safety fallback takes over.
  * @param showSnooze whether the snooze button is offered for this occurrence.
+ * @param reserve the chain the emergency button swaps in when the assigned mission cannot be done
+ *   where the alarm caught the user; empty hides the button.
+ * @param snoozeCount how many times this occurrence was already snoozed.
  * @param onDismiss called when the mission was passed.
  * @param onSnooze called when the user snoozes.
  * @param onSilenceChanged mutes (true) or un-mutes (false) the ringing sound.
@@ -78,6 +84,8 @@ fun RingScreen(
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
     onSilenceChanged: (Boolean) -> Unit,
+    reserve: List<RingMission> = emptyList(),
+    snoozeCount: Int = 0,
 ) {
     // The background sits under the whole screen: the wake gate and the mission both stay readable
     // thanks to the scrim drawn by RingBackgroundView.
@@ -92,7 +100,16 @@ fun RingScreen(
                 dimPercent = background.dimPercent,
                 modifier = Modifier.fillMaxSize(),
             )
-            RingContent(alarm, missions, showSnooze, onDismiss, onSnooze, onSilenceChanged)
+            RingContent(
+                alarm = alarm,
+                missions = missions,
+                showSnooze = showSnooze,
+                onDismiss = onDismiss,
+                onSnooze = onSnooze,
+                onSilenceChanged = onSilenceChanged,
+                reserve = reserve,
+                snoozeCount = snoozeCount,
+            )
         }
     }
 }
@@ -111,12 +128,27 @@ private fun RingContent(
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
     onSilenceChanged: (Boolean) -> Unit,
+    reserve: List<RingMission>,
+    snoozeCount: Int,
 ) {
-    val time = alarm?.let { formatTime(it.hour, it.minute) } ?: "--:--"
+    // The big number is the time now, not the time the alarm was set for: after a snooze those
+    // differ, and a clock that lies is the last thing anyone needs at 6 a.m.
+    val scheduledTime = alarm?.let { formatTime(it.hour, it.minute) } ?: "--:--"
+    var time by remember { mutableStateOf(clockText()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(CLOCK_TICK_MILLIS)
+            time = clockText()
+        }
+    }
     val label = alarm?.label.orEmpty()
     val silenceChange by rememberUpdatedState(onSilenceChanged)
-    var stepIndex by remember(missions) { mutableIntStateOf(0) }
-    val step = missions.getOrNull(stepIndex)
+    // The emergency button swaps the chain once per ring: after that the reserve is the mission.
+    var reserveUsed by rememberSaveable { mutableStateOf(false) }
+    var confirmingReserve by rememberSaveable { mutableStateOf(false) }
+    val activeMissions = if (reserveUsed && reserve.isNotEmpty()) reserve else missions
+    var stepIndex by remember(activeMissions) { mutableIntStateOf(0) }
+    val step = activeMissions.getOrNull(stepIndex)
     val stepConfig = step?.config ?: parseMissionConfig("{}")
     val missionKind = step?.plugin?.kind
     // The "mission unavailable" fallback is the last resort to end a ring, so it keeps ringing.
@@ -178,6 +210,14 @@ private fun RingContent(
             fontSize = MaterialTheme.typography.displayMedium.fontSize,
             color = MaterialTheme.colorScheme.primary,
         )
+        if (snoozeCount > 0) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.ring_snoozed_from, scheduledTime),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (label.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -188,13 +228,13 @@ private fun RingContent(
             )
         }
         if (missionOnScreen && awake) {
-            if (missions.size > 1) {
+            if (activeMissions.size > 1) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
                         R.string.ring_mission_step,
-                        (stepIndex + 1).coerceAtMost(missions.size),
-                        missions.size,
+                        (stepIndex + 1).coerceAtMost(activeMissions.size),
+                        activeMissions.size,
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -218,7 +258,7 @@ private fun RingContent(
                         config = stepConfig,
                         onSolved = {
                             // Passing a step only advances the chain; the last one ends the ring.
-                            if (stepIndex < missions.lastIndex) {
+                            if (stepIndex < activeMissions.lastIndex) {
                                 stepIndex++
                                 countdownRound++
                             } else {
@@ -229,6 +269,17 @@ private fun RingContent(
                 }
             }
         }
+        if (missionOnScreen && awake && !reserveUsed && reserve.isNotEmpty() && !timeIsUp) {
+            // Low emphasis on purpose: this is the way out of an impossible mission, not a button
+            // that should invite a tap at 6 a.m.
+            TextButton(onClick = { confirmingReserve = true }) {
+                Text(
+                    text = stringResource(R.string.ring_emergency),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (showSnooze) {
             SecondaryButton(
                 text = stringResource(R.string.ring_snooze),
@@ -237,6 +288,41 @@ private fun RingContent(
             )
         }
     }
+
+    if (confirmingReserve) {
+        AlertDialog(
+            onDismissRequest = { confirmingReserve = false },
+            title = { Text(stringResource(R.string.ring_emergency_title)) },
+            text = { Text(stringResource(R.string.ring_emergency_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingReserve = false
+                        reserveUsed = true
+                        // A different chain means a different task and a fresh countdown: the swap
+                        // must not hand out extra time.
+                        countdownRound++
+                    },
+                ) {
+                    Text(stringResource(R.string.ring_emergency_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingReserve = false }) {
+                    Text(stringResource(R.string.ring_emergency_cancel))
+                }
+            },
+        )
+    }
+}
+
+/** How often the ring screen re-reads the clock; the display only changes once a minute. */
+private const val CLOCK_TICK_MILLIS = 1_000L
+
+/** The time to print at the top of the ring screen. */
+private fun clockText(): String {
+    val now = LocalTime.now()
+    return formatTime(now.hour, now.minute)
 }
 
 /**

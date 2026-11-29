@@ -61,6 +61,31 @@ appear, with its own 90 second budget. If the budget runs out the sound comes ba
 fresh task.
 
 Snooze still works from the gate, without solving anything.
+
+## The clock on the ring screen does not match my alarm
+
+**Since 1.7.0** the big number is the time now, not the time the alarm was set for. Anything else is
+misleading: at 06:52, after two snoozes of a 06:30 alarm, "06:30" on screen reads as if the phone
+froze. The scheduled time is still there, small, under the clock — "Snoozed · was 06:30" — whenever
+this ring came from a snooze, and the notification in the shade shows the current time as well.
+
+## How many times can I snooze?
+
+Per alarm: editor → Snooze → **Snooze up to N times** (Откладывать до N раз), 0 to 10, default 3. The
+count is per occurrence, so a snooze never refunds itself: once it is used up the snooze button is
+gone and the only way out is the mission. Set it to 0 for an alarm that cannot be postponed at all.
+
+## I cannot do the mission where the alarm caught me
+
+**Since 1.7.0.** On the ring screen, after the "Are you up?" gate, a low-key **Can't do this task**
+(Не могу выполнить это задание) button sits under the task. Confirm it and the mission is swapped
+for two others, picked from the mission plugins this alarm does not already use — so the swap never
+hands back the same task — and configured harder than their defaults (the maths task runs on hard,
+the memory task asks for five tiles). The alarm keeps ringing throughout.
+
+The swap is offered **once per ring**: after it, those two tasks are the way out, whatever they are.
+That is deliberate, otherwise the button would be a way to reroll tasks until an easy one shows up.
+If no other mission plugin is installed and enabled, the button is not shown at all.
 ## The alarm only shows a banner while I am using the phone / "Access denied for this app" when I turn on "Display over other apps"
 
 **Since 1.6.1** Awakr asks for **Display over other apps** (Поверх других приложений) at onboarding and

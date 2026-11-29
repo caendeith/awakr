@@ -312,3 +312,27 @@ released, and neither the editor nor the picker had a control that stopped it.
 - The sheet stops the player in `DisposableEffect.onDispose`, so a dismissed sheet is silent.
 - `AwakrIcons.Stop` draws the stop square: the project ships `material-icons-core` only, which has no
   `Stop` glyph, and the extended set is megabytes for one icon.
+
+## v1.7.0 pass — live clock, snooze limit and the emergency mission swap
+
+Debug and release builds (`versionCode 14`, `versionName 1.7.0`) on the reference device, 29 Nov 2026.
+
+| Area | What to check | Status |
+|---|---|---|
+| Live clock on the ring screen | alarm 3 ("Background test") is a daily 7:30; fired with `am broadcast … --el alarm_id 3 --ei snooze_count 1` at 05:08 | ✅ the ring screen read 05:09 → 05:10 → 05:11 while the alarm stayed stored for 07:30, so the clock is the wall clock, not the alarm time (`.notes/screens/v170-ring-screen.png`, `v170-ring-awake.png`) |
+| Notification time | the heads-up banner of the same ring | ✅ it said "05:08 · Сейчас / Background test" (`.notes/screens/v170-ring-snoozed.png`); `AlarmRingService.buildNotification` now formats `LocalTime.now()` |
+| Snoozed caption | tap `Snooze` at 05:11 (`snooze_count 1`), wait for the 05:16 ring | ✅ logcat `snooze for alarm 3 in 5 min` and `alarm 3 scheduled at 2026-11-29T07:30+04:00[Europe/Samara]`; the second ring showed `Snoozed · was 07:30` under the clock (`.notes/screens/v170-ring-snoozed-caption.png`) |
+| Snooze limit in the editor | Edit alarm → Snooze card | ✅ a second slider under the duration: at 3 it read `Snooze up to 3 times` (`.notes/screens/v170-editor-snooze.png`); dragged to 0 it read `No snooze — the mission is the only way out`, the duration slider dimmed and stopped responding (`.notes/screens/v170-editor-snooze-none.png`); left the screen without saving |
+| Limit enforced at ring time | broadcast with `--ei snooze_count 3` while the alarm's `max_snoozes` is 3 | ✅ the gate offered only `I'm up`, no `Snooze` (`.notes/screens/v170-limit-reached.png`); the mission screen that followed had `Can't do this task` but no `Snooze` (`.notes/screens/v170-limit-mission.png`) |
+| Emergency swap | after `I'm up` on a typing alarm with an empty `mission_chain` | ✅ a low-emphasis `Can't do this task` sits above `Snooze` (`.notes/screens/v170-ring-awake.png`); it opened `Swap this mission?` with `Keep this one` / `Swap` (`.notes/screens/v170-emergency-dialog.png`) |
+| Reserve chain | confirm `Swap` | ✅ the header became `Mission 1 of 2` and the mission became hard math — `243 ÷ 9 = ?`, `Problem 1 of 2`; the countdown restarted at 1:27 and the swap button disappeared (`.notes/screens/v170-reserve-first.png`) |
+| Overlay path re-checked | `appops set … SYSTEM_ALERT_WINDOW allow`, alarm fires while another app is in front | ✅ logcat `display over other apps is granted, opening the ring screen directly`, `topResumedActivity=…ui.ring.RingActivity` — the screen came up on its own; the earlier run without the permission only showed the banner |
+| Tests | `:app:testDebugUnitTest` | ✅ `EmergencyMissionTest` 7/7 |
+| Build | `:app:assembleRelease :app:testDebugUnitTest :data:testDebugUnitTest :core:perm:testDebugUnitTest :app:lintRelease` | ✅ green; APK 5 590 149 B, sha256 `c0633cc02795ea40a6c86ee5ae612673f35d3f5259c5db0e9f52428cee7d855e` |
+
+### What changed in the code
+
+- `mission/EmergencyMission.kt` picks a two-mission reserve from the enabled plugins, skipping the kinds already on the alarm, and gives each kind a harder config (math `hard` with two problems, memory length 5). The rule is pure and unit tested.
+- `RingActivity` builds that reserve with `produceState` and hands it, together with `request.snoozeCount`, to `RingScreen`.
+- `RingScreen` switches `activeMissions` when the user accepts the dialog, restarts the countdown, hides the button afterwards, and shows the scheduled time under the live clock once the occurrence was snoozed.
+- `AlarmEditorScreen` grew a 0–10 limit slider whose caption explains the zero case; `AlarmRingService` stamps the notification with the current time instead of the scheduled one.

@@ -24,6 +24,7 @@ import io.github.caendeith.awakr.alarm.AlarmIntents
 import io.github.caendeith.awakr.alarm.AlarmRingService
 import io.github.caendeith.awakr.core.alarm.Alarm
 import io.github.caendeith.awakr.core.ui.theme.AwakrTheme
+import io.github.caendeith.awakr.mission.EmergencyMission
 import io.github.caendeith.awakr.mission.MissionChain
 import io.github.caendeith.awakr.ui.format.parseMissionConfig
 
@@ -96,6 +97,18 @@ class RingActivity : AppCompatActivity() {
                     }
                 }
                 val missions = resolved
+                // The escape hatch: another chain of two tasks, picked when the assigned mission
+                // cannot be done where the alarm caught the user (a QR code on the fridge while the
+                // phone rings on the street). Built once per ring; the ring screen decides whether
+                // to offer it and never offers it twice.
+                val reserve by produceState<List<RingMission>>(
+                    initialValue = emptyList(),
+                    current,
+                    missions,
+                ) {
+                    val used = missions.orEmpty().map { it.plugin.kind }.toSet()
+                    value = emergencyReserve(used, app)
+                }
                 // Loading is a distinct state: rendering the ready screen with a null alarm would
                 // flash the fallback mission ("mission unavailable") for a frame or two.
                 if (state == RingState.Loading || missions == null) {
@@ -114,6 +127,8 @@ class RingActivity : AppCompatActivity() {
                         onSilenceChanged = { silenced ->
                             AlarmRingService.setSilenced(this@RingActivity, silenced)
                         },
+                        reserve = reserve,
+                        snoozeCount = request.snoozeCount,
                     )
                 }
             }
@@ -236,6 +251,26 @@ class RingActivity : AppCompatActivity() {
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
             )
+        }
+    }
+}
+
+/**
+ * Builds the reserve chain offered by the ring screen's emergency button.
+ *
+ * Only plugins that are installed and enabled qualify, and [EmergencyMission.plan] leaves out the
+ * kinds the alarm already asks for, so the button can never hand back the task it replaces.
+ */
+private suspend fun emergencyReserve(used: Set<String>, app: AwakrApplication): List<RingMission> {
+    val available = app.plugins.missions.mapNotNull { mission ->
+        val enabled = runCatching {
+            app.data.pluginStates.get(mission.manifest.id)?.enabled
+        }.getOrNull() ?: true
+        if (enabled) mission.kind else null
+    }
+    return EmergencyMission.plan(used, available).mapNotNull { kind ->
+        app.plugins.mission(kind)?.let { plugin ->
+            RingMission(plugin, parseMissionConfig(EmergencyMission.configFor(kind)))
         }
     }
 }
